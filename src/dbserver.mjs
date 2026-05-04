@@ -207,7 +207,7 @@ const queryRoleWithRole = `
     join role as r
     on hr.role_id = r.id
     where r.group_id = ?
-    group by opponent;`;
+    group by role_id;`;
 
 const isDefined = (value) => (
     value !== undefined && value !== null && typeof(value) !== 'undefined'
@@ -233,7 +233,7 @@ app.get("/playerAsRole", async (request, response) => {
             response.send({
                 "status": "error",
                 "message": "Unknown error while querying database"
-            })
+            }).status(200);
         }
     } else {
         response.send({
@@ -243,6 +243,135 @@ app.get("/playerAsRole", async (request, response) => {
     }
 });
 
+app.get("/playerWithRole", async (request, response) => {
+    if (isNonEmptyString(request.query.game) && isNonEmptyString(request.query.player) && isNonEmptyString(request.query.group)) {
+        try {
+            const [results] = await connection.execute(
+                queryPlayerWithRole,
+                [request.query.game, request.query.player, request.query.group]
+            );
+
+            response.send({
+                "status": "success",
+                "results": results
+            }).status(200);
+        } catch {
+            response.send({
+                "status": "error",
+                "message": "Unknown error while querying database"
+            }).status(200);
+        }
+    } else {
+        response.send({
+            "status": "error",
+            "message": "Missing parameters"
+        }).status(200);
+    }
+});
+
+app.get("/playerWithPlayer", async (request, response) => {
+    if (isNonEmptyString(request.query.game) && isNonEmptyString(request.query.player)) {
+        try {
+            const [results] = await connection.execute(
+                queryPlayerWithPlayer,
+                [request.query.game, request.query.player]
+            );
+
+            response.send({
+                "status": "success",
+                "results": results
+            }).status(200);
+        } catch {
+            response.send({
+                "status": "error",
+                "message": "Unknown error while querying database"
+            }).status(200);
+        }
+    } else {
+        response.send({
+            "status": "error",
+            "message": "Missing parameters"
+        }).status(200);
+    }
+});
+
+app.get("/roleAsPlayer", async (request, response) => {
+    if (isNonEmptyString(request.query.game) && isNonEmptyString(request.query.role)) {
+        try {
+            const [results] = await connection.execute(
+                queryRoleAsPlayer,
+                [request.query.game, request.query.role]
+            );
+
+            response.send({
+                "status": "success",
+                "results": results
+            }).status(200);
+        } catch {
+            response.send({
+                "status": "error",
+                "message": "Unknown error while querying database"
+            }).status(200);
+        }
+    } else {
+        response.send({
+            "status": "error",
+            "message": "Missing parameters"
+        }).status(200);
+    }
+});
+
+app.get("/roleWithPlayer", async (request, response) => {
+    if (isNonEmptyString(request.query.game) && isNonEmptyString(request.query.role)) {
+        try {
+            const [results] = await connection.execute(
+                queryRoleWithPlayer,
+                [request.query.game, request.query.role]
+            );
+
+            response.send({
+                "status": "success",
+                "results": results
+            }).status(200);
+        } catch {
+            response.send({
+                "status": "error",
+                "message": "Unknown error while querying database"
+            }).status(200);
+        }
+    } else {
+        response.send({
+            "status": "error",
+            "message": "Missing parameters"
+        }).status(200);
+    }
+});
+
+app.get("/roleWithRole", async (request, response) => {
+    if (isNonEmptyString(request.query.game) && isNonEmptyString(request.query.role) && isNonEmptyString(request.query.group)) {
+        try {
+            const [results] = await connection.execute(
+                queryRoleWithRole,
+                [request.query.game, request.query.role, request.query.group]
+            );
+
+            response.send({
+                "status": "success",
+                "results": results
+            }).status(200);
+        } catch {
+            response.send({
+                "status": "error",
+                "message": "Unknown error while querying database"
+            }).status(200);
+        }
+    } else {
+        response.send({
+            "status": "error",
+            "message": "Missing parameters"
+        }).status(200);
+    }
+});
 
 app.listen(3000, () => {
     console.log("listening on http://localhost:3000");
