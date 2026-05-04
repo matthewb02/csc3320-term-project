@@ -14,6 +14,61 @@ const connection = await mysql.createConnection({
     database: "term_project",
 })
 
+const queryPlayer = `
+select avg(sample.is_winner) as win_rate,
+avg(sample.ranking)   as avg_rank,
+avg(sample.score)     as avg_score,
+count(*)              as games,
+sum(sample.is_winner) as wins,
+avg(sample.game_size) as avg_game_size
+from (select *
+    from (select *,
+        count(*) over (
+            partition by filtered_p.session_id
+        ) as game_size,
+        percent_rank() over (
+            partition by filtered_p.session_id
+            order by filtered_p.score asc
+        ) as ranking
+        from (select *
+            from participation as p
+            join session as s
+            on p.session_id = s.id
+            where s.game_id = ?
+        ) as filtered_p
+    ) as ranked_p
+    where ranked_p.player_id = ?
+) as sample;`;
+
+const queryRole = `
+select avg(sample.is_winner) as win_rate,
+avg(sample.ranking)   as avg_rank,
+avg(sample.score)     as avg_score,
+count(*)              as games,
+sum(sample.is_winner) as wins,
+avg(sample.game_size) as avg_game_size
+from (select hr.role_id, rp.is_winner, rp.ranking, rp.score, rp.session_id, rp.player_id, rp.game_size
+    from (select *,
+        count(*) over (
+            partition by filtered_p.session_id
+        ) as game_size,
+        percent_rank() over (
+            partition by filtered_p.session_id
+            order by filtered_p.score asc
+        ) as ranking
+        from (select *
+            from participation as p
+            join session as s
+            on p.session_id = s.id
+            where s.game_id = ?
+        ) as filtered_p
+    ) as rp
+    join has_role as hr
+    on hr.session_id = rp.session_id
+    and hr.player_id = rp.player_id
+    where hr.role_id = ?
+) as sample;`
+
 const queryPlayerAsRole = `
     select r.name             as role,
         r.id                  as role_id,
@@ -216,6 +271,58 @@ const isDefined = (value) => (
 const isNonEmptyString = (value) => (
     isDefined(value) && typeof(value) === "string" && value.length > 0
 )
+
+app.get("/player", async (request, response) => {
+    if (isNonEmptyString(request.query.game) && isNonEmptyString(request.query.player)) {
+        try {
+            const [results] = await connection.execute(
+                queryPlayer,
+                [request.query.game, request.query.player]
+            );
+
+            response.send({
+                "status": "success",
+                "results": results
+            }).status(200);
+        } catch {
+            response.send({
+                "status": "error",
+                "message": "Unknown error while querying database"
+            }).status(200);
+        }
+    } else {
+        response.send({
+            "status": "error",
+            "message": "Missing parameters"
+        }).status(200);
+    }
+});
+
+app.get("/role", async (request, response) => {
+    if (isNonEmptyString(request.query.game) && isNonEmptyString(request.query.role)) {
+        try {
+            const [results] = await connection.execute(
+                queryRole,
+                [request.query.game, request.query.role]
+            );
+
+            response.send({
+                "status": "success",
+                "results": results
+            }).status(200);
+        } catch {
+            response.send({
+                "status": "error",
+                "message": "Unknown error while querying database"
+            }).status(200);
+        }
+    } else {
+        response.send({
+            "status": "error",
+            "message": "Missing parameters"
+        }).status(200);
+    }
+});
 
 app.get("/playerAsRole", async (request, response) => {
     if (isNonEmptyString(request.query.game) && isNonEmptyString(request.query.player) && isNonEmptyString(request.query.group)) {
