@@ -14,6 +14,12 @@ const connection = await mysql.createConnection({
     database: "term_project",
 })
 
+const queryAllPlayers = "select id, name from player;";
+
+const queryAllRoles = "select id, name from role;";
+
+const queryAllGames = "select id, name from game;";
+
 const queryPlayer = `
 select avg(sample.is_winner) as win_rate,
 avg(sample.ranking)   as avg_rank,
@@ -271,6 +277,60 @@ const isDefined = (value) => (
 const isNonEmptyString = (value) => (
     isDefined(value) && typeof(value) === "string" && value.length > 0
 )
+
+app.get("/players", async (request, response) => {
+    try {
+        const [results] = await connection.execute(
+            queryAllPlayers
+        );
+
+        response.send({
+            "status": "success",
+            "results": results
+        }).status(200);
+    } catch {
+        response.send({
+            "status": "error",
+            "message": "Unknown error while querying database"
+        }).status(200);
+    }
+});
+
+app.get("/roles", async (request, response) => {
+    try {
+        const [results] = await connection.execute(
+            queryAllRoles
+        );
+
+        response.send({
+            "status": "success",
+            "results": results
+        }).status(200);
+    } catch {
+        response.send({
+            "status": "error",
+            "message": "Unknown error while querying database"
+        }).status(200);
+    }
+});
+
+app.get("/games", async (request, response) => {
+    try {
+        const [results] = await connection.execute(
+            queryAllGames
+        );
+
+        response.send({
+            "status": "success",
+            "results": results
+        }).status(200);
+    } catch {
+        response.send({
+            "status": "error",
+            "message": "Unknown error while querying database"
+        }).status(200);
+    }
+});
 
 app.get("/player", async (request, response) => {
     if (isNonEmptyString(request.query.game) && isNonEmptyString(request.query.player)) {
