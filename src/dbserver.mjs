@@ -1,0 +1,249 @@
+
+import express from "express";
+import mysql from "mysql2/promise";
+
+const app = new express();
+
+app.use(express.text());
+app.use(express.static("public", {index:"index.html"}));
+
+const connection = await mysql.createConnection({
+    host: "localhost",
+    user: process.env.DB_USER,
+    password: process.env.DB_PASS,
+    database: "term_project",
+})
+
+const queryPlayerAsRole = `
+    select r.name             as role,
+        r.id                  as role_id,
+        avg(sample.is_winner) as win_rate,
+        avg(sample.ranking)   as avg_rank,
+        avg(sample.score)     as avg_score,
+        count(*)              as games,
+        sum(sample.is_winner) as wins
+    from (select *
+        from (select *,
+            percent_rank() over (
+                partition by filtered_p.session_id
+                order by filtered_p.score asc
+            ) as ranking
+            from (select *
+                from participation as p
+                join session as s
+                on p.session_id = s.id
+                where s.game_id = ?
+            ) as filtered_p
+        ) as ranked_p
+        where ranked_p.player_id = ?
+    ) as sample
+    join has_role as hr
+    on sample.session_id = hr.session_id
+    and sample.player_id = hr.player_id
+    join role as r
+    on hr.role_id = r.id
+    where r.group_id = ?
+    group by role_id;`;
+
+const queryPlayerWithPlayer = `
+    select pl.name            as player,
+        p.player_id           as player_id,
+        avg(sample.is_winner) as win_rate,
+        avg(sample.ranking)   as avg_rank,
+        avg(sample.score)     as avg_score,
+        count(*)              as games,
+        sum(sample.is_winner) as wins
+    from (select *
+        from (select *,
+            percent_rank() over (
+                partition by filtered_p.session_id
+                order by filtered_p.score asc
+            ) as ranking
+            from (select *
+                from participation as p
+                join session as s
+                on p.session_id = s.id
+                where s.game_id = ?
+            ) as filtered_p
+        ) as ranked_p
+        where ranked_p.player_id = ?
+    ) as sample
+    join participation as p
+    on p.session_id = sample.session_id
+    and p.player_id != sample.player_id
+    join player as pl
+    on p.player_id = pl.id
+    group by player_id;`;
+
+const queryPlayerWithRole = `
+    select r.name             as role,
+        r.id                  as role_id,
+        avg(sample.is_winner) as win_rate,
+        avg(sample.ranking)   as avg_rank,
+        avg(sample.score)     as avg_score,
+        count(*)              as games,
+        sum(sample.is_winner) as wins
+    from (select *
+        from (select *,
+            percent_rank() over (
+                partition by filtered_p.session_id
+                order by filtered_p.score asc
+            ) as ranking
+            from (select *
+                from participation as p
+                join session as s
+                on p.session_id = s.id
+                where s.game_id = ?
+            ) as filtered_p
+        ) as ranked_p
+        where ranked_p.player_id = ?
+    ) as sample
+    join participation as p
+    on p.session_id = sample.session_id
+    and p.player_id != sample.player_id
+    join has_role as hr
+    on p.session_id = hr.session_id
+    and p.player_id = hr.player_id
+    join role as r
+    on hr.role_id = r.id
+    where r.group_id = ?
+    group by role_id;`;
+
+const queryRoleAsPlayer = `
+    select pl.name            as player,
+        sample.player_id      as player_id,
+        avg(sample.is_winner) as win_rate,
+        avg(sample.ranking)   as avg_rank,
+        avg(sample.score)     as avg_score,
+        count(*)              as games,
+        sum(sample.is_winner) as wins
+    from (select hr.role_id, rp.is_winner, rp.ranking, rp.score, rp.session_id, rp.player_id
+        from (select *,
+            percent_rank() over (
+                partition by fp.session_id
+                order by fp.score asc
+            ) as ranking
+            from (select *
+                from participation as p
+                join session as s
+                on p.session_id = s.id
+                where s.game_id = ?
+            ) as fp
+        ) as rp
+        join has_role as hr
+        on hr.session_id = rp.session_id
+        and hr.player_id = rp.player_id
+        where hr.role_id = ?
+    ) as sample
+    join player as pl
+    on sample.player_id = pl.id
+    group by player_id;`;
+
+const queryRoleWithPlayer = `
+    select pl.name            as player,
+        p.player_id           as player_id,
+        avg(sample.is_winner) as win_rate,
+        avg(sample.ranking)   as avg_rank,
+        avg(sample.score)     as avg_score,
+        count(*)              as games,
+        sum(sample.is_winner) as wins
+    from (select hr.role_id, rp.is_winner, rp.ranking, rp.score, rp.session_id, rp.player_id
+        from (select *,
+            percent_rank() over (
+                partition by fp.session_id
+                order by fp.score asc
+            ) as ranking
+            from (select *
+                from participation as p
+                join session as s
+                on p.session_id = s.id
+                where s.game_id = ?
+            ) as fp
+        ) as rp
+        join has_role as hr
+        on hr.session_id = rp.session_id
+        and hr.player_id = rp.player_id
+        where hr.role_id = ?
+    ) as sample
+    join participation as p
+    on p.session_id = sample.session_id
+    and p.player_id != sample.player_id
+    join player as pl
+    on p.player_id = pl.id
+    group by player_id;`
+
+const queryRoleWithRole = `
+    select r.name             as role,
+        hr.role_id            as role_id,
+        avg(sample.is_winner) as win_rate,
+        avg(sample.ranking)   as avg_rank,
+        avg(sample.score)     as avg_score,
+        count(*)              as games,
+        sum(sample.is_winner) as wins
+    from (select hr.role_id, rp.is_winner, rp.ranking, rp.score, rp.session_id, rp.player_id
+        from (select *,
+            percent_rank() over (
+                partition by fp.session_id
+                order by fp.score asc
+            ) as ranking
+            from (select *
+                from participation as p
+                join session as s
+                on p.session_id = s.id
+                where s.game_id = ?
+            ) as fp
+        ) as rp
+        join has_role as hr
+        on hr.session_id = rp.session_id
+        and hr.player_id = rp.player_id
+        where hr.role_id = ?
+    ) as sample
+    join participation as p
+    on p.session_id = sample.session_id
+    and p.player_id != sample.player_id
+    join has_role as hr
+    on p.session_id = hr.session_id
+    and p.player_id = hr.player_id
+    join role as r
+    on hr.role_id = r.id
+    where r.group_id = ?
+    group by opponent;`;
+
+const isDefined = (value) => (
+    value !== undefined && value !== null && typeof(value) !== 'undefined'
+);
+
+const isNonEmptyString = (value) => (
+    isDefined(value) && typeof(value) === "string" && value.length > 0
+)
+
+app.get("/playerAsRole", async (request, response) => {
+    if (isNonEmptyString(request.query.game) && isNonEmptyString(request.query.player) && isNonEmptyString(request.query.group)) {
+        try {
+            const [results] = await connection.execute(
+                queryPlayerAsRole,
+                [request.query.game, request.query.player, request.query.group]
+            );
+
+            response.send({
+                "status": "success",
+                "results": results
+            }).status(200);
+        } catch {
+            response.send({
+                "status": "error",
+                "message": "Unknown error while querying database"
+            })
+        }
+    } else {
+        response.send({
+            "status": "error",
+            "message": "Missing parameters"
+        }).status(200);
+    }
+});
+
+
+app.listen(3000, () => {
+    console.log("listening on http://localhost:3000");
+});
