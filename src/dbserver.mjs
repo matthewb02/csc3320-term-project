@@ -56,18 +56,13 @@ avg(sample.game_size) as avg_game_size
 from (select hr.role_id, rp.is_winner, rp.ranking, rp.score, rp.session_id, rp.player_id, rp.game_size
     from (select *,
         count(*) over (
-            partition by filtered_p.session_id
+            partition by session_id
         ) as game_size,
         percent_rank() over (
-            partition by filtered_p.session_id
-            order by filtered_p.score asc
+            partition by session_id
+            order by score asc
         ) as ranking
-        from (select *
-            from participation as p
-            join session as s
-            on p.session_id = s.id
-            where s.game_id = ?
-        ) as filtered_p
+        from participation
     ) as rp
     join has_role as hr
     on hr.session_id = rp.session_id
@@ -278,6 +273,9 @@ const isNonEmptyString = (value) => (
     isDefined(value) && typeof(value) === "string" && value.length > 0
 )
 
+/**
+ * Retrieves a list of all players
+  */
 app.get("/players", async (request, response) => {
     try {
         const [results] = await connection.execute(
@@ -296,6 +294,9 @@ app.get("/players", async (request, response) => {
     }
 });
 
+/**
+ * Retrieves a list of all roles
+ */
 app.get("/roles", async (request, response) => {
     try {
         const [results] = await connection.execute(
@@ -314,6 +315,9 @@ app.get("/roles", async (request, response) => {
     }
 });
 
+/**
+ * Retrieves a list of all games
+ */
 app.get("/games", async (request, response) => {
     try {
         const [results] = await connection.execute(
@@ -332,6 +336,10 @@ app.get("/games", async (request, response) => {
     }
 });
 
+/**
+ * Retrieves the stats of a player for a specific game
+ * params: player (id), game (id)
+ */
 app.get("/player", async (request, response) => {
     if (isNonEmptyString(request.query.game) && isNonEmptyString(request.query.player)) {
         try {
@@ -358,12 +366,16 @@ app.get("/player", async (request, response) => {
     }
 });
 
+/**
+ * Retrieves the stats of a specified role
+ * params: role (id)
+ */
 app.get("/role", async (request, response) => {
-    if (isNonEmptyString(request.query.game) && isNonEmptyString(request.query.role)) {
+    if (isNonEmptyString(request.query.role)) {
         try {
             const [results] = await connection.execute(
                 queryRole,
-                [request.query.game, request.query.role]
+                [request.query.role]
             );
 
             response.send({
@@ -384,6 +396,10 @@ app.get("/role", async (request, response) => {
     }
 });
 
+/**
+ * Retrieves a players average stats when playing as each role (from a specific group)
+ * params: player (id), group (id), game (id)
+ */
 app.get("/playerAsRole", async (request, response) => {
     if (isNonEmptyString(request.query.game) && isNonEmptyString(request.query.player) && isNonEmptyString(request.query.group)) {
         try {
@@ -410,6 +426,10 @@ app.get("/playerAsRole", async (request, response) => {
     }
 });
 
+/**
+ * Retrieves a players average stats when playing against each role (from a specific group)
+ * params: player (id), group (id), game (id)
+ */
 app.get("/playerWithRole", async (request, response) => {
     if (isNonEmptyString(request.query.game) && isNonEmptyString(request.query.player) && isNonEmptyString(request.query.group)) {
         try {
@@ -436,6 +456,10 @@ app.get("/playerWithRole", async (request, response) => {
     }
 });
 
+/**
+ * Retrieves a player's average stats when playing against each other player
+ * params: player (id), game (id)
+ */
 app.get("/playerWithPlayer", async (request, response) => {
     if (isNonEmptyString(request.query.game) && isNonEmptyString(request.query.player)) {
         try {
@@ -462,6 +486,10 @@ app.get("/playerWithPlayer", async (request, response) => {
     }
 });
 
+/**
+ * Retrieves a role's average stats when played by each player
+ * params: role (id), game (id)
+ */
 app.get("/roleAsPlayer", async (request, response) => {
     if (isNonEmptyString(request.query.game) && isNonEmptyString(request.query.role)) {
         try {
@@ -488,6 +516,10 @@ app.get("/roleAsPlayer", async (request, response) => {
     }
 });
 
+/**
+ * Retrieves a role's average stats when played against each player
+ * params: role (id), game (id)
+ */
 app.get("/roleWithPlayer", async (request, response) => {
     if (isNonEmptyString(request.query.game) && isNonEmptyString(request.query.role)) {
         try {
@@ -514,6 +546,10 @@ app.get("/roleWithPlayer", async (request, response) => {
     }
 });
 
+/**
+ * Retrieves a role's average stats when played by each role of a specific group
+ * params: role (id), group (id), game (id)
+ */
 app.get("/roleWithRole", async (request, response) => {
     if (isNonEmptyString(request.query.game) && isNonEmptyString(request.query.role) && isNonEmptyString(request.query.group)) {
         try {
